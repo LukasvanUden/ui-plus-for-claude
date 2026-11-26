@@ -1,0 +1,11 @@
+{
+  "name": "ui-plus-for-claude",
+  "owner": { "name": "Lukas van Uden" },
+  "plugins": [
+    {
+      "name": "ui-plus",
+      "source": "./Mod",
+      "description": "Weekly limit with pace above the message box, and each session's state in its sidebar title."
+    }
+  ]
+}
