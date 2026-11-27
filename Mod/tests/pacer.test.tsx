@@ -46,6 +46,20 @@ test('draws the weekly limit across the whole width', async ($, on) => {
   expect(drawn).toContain('width=\\"61%\\"')
 })
 
+test('lets time and usage meet in a straight edge', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  on('session.measure', () => ({ changed: ['rateLimits'] }))
+  await $.session.measure(MEASURE)
+
+  const drawn = JSON.stringify(await (await $.ui.mount(BAND)).drawn())
+
+  // Only the line as a whole is round: its parts are cut out of that shape.
+  expect(drawn).toContain('<clipPath id=\\"time\\"><rect width=\\"61%\\" height=\\"4\\" rx=\\"2\\"/></clipPath>')
+  expect(drawn).toContain('width=\\"50%\\" height=\\"4\\" fill=\\"#8a8a8a\\"')
+  expect(drawn).toContain('width=\\"11%\\" height=\\"4\\" fill=\\"#e0913a\\"')
+})
+
 const BESIDE = {
   plugin: 'ui-plus',
   surface: 'desktop',

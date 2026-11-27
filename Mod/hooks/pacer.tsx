@@ -36,10 +36,10 @@ const resetText = (ms: number) => {
 }
 
 // Positions are percentages, so the bars follow any width without a viewBox.
-const bar = (from: number, size: number, y: number, height: number, fill: string) =>
+const bar = (from: number, size: number, y: number, height: number, fill: string, radius = height / 2) =>
   size <= 0
     ? ''
-    : `<rect x="${from}%" y="${y}" width="${size}%" height="${height}" rx="${height / 2}" fill="${fill}"/>`
+    : `<rect x="${from}%" y="${y}" width="${size}%" height="${height}"${radius ? ` rx="${radius}"` : ''} fill="${fill}"/>`
 
 function week(limits: Limit[], now: number) {
   const limit = limits.find(one => one.kind === 'seven_day')
@@ -59,8 +59,13 @@ function week(limits: Limit[], now: number) {
   if (elapsed !== undefined) {
     const shared = Math.min(used, elapsed)
     const end = Math.max(used, elapsed)
-    time += bar(shared, end - shared, 0, 4, used > elapsed ? (near ? RED : ORANGE) : GREEN)
-    time += bar(0, shared, 0, 4, GREY)
+    const ahead = used > elapsed ? (near ? RED : ORANGE) : GREEN
+    // Square parts cut out of one round line, so they meet in a straight edge.
+    time +=
+      `<clipPath id="time"><rect width="${end}%" height="4" rx="2"/></clipPath><g clip-path="url(#time)">` +
+      bar(shared, end - shared, 0, 4, ahead, 0) +
+      bar(0, shared, 0, 4, GREY, 0) +
+      '</g>'
   }
 
   return {

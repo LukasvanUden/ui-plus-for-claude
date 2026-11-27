@@ -1,8 +1,10 @@
-import type { EngineInterface, Register } from 'claude-code'
+import type { EngineInterface, Register, Timer } from 'claude-code'
+
+import { isSeen } from './seen'
 
 // Marks the session's title in the sidebar with what Claude is doing, through
 // the desktop app's own session tool. Elsewhere that tool is missing and
-// nothing happens.
+// nothing happens. "Ready" stands until the person has seen the session.
 
 const SERVER = 'ccd_session_mgmt'
 const ICONS = { working: '⚙️', waiting: '🟠', ready: '🟢', error: '🔴' }
@@ -11,8 +13,12 @@ const MARK = /^(?:⚙️|🟠|🟢|🔴)\s*/u
 const STALE = /^(?:⚙️|🟠)/u
 // A rename that takes this long is waiting for the person to approve it.
 const PATIENCE_MS = 5_000
+// How often a session that is ready looks whether it has been seen.
+const LOOK_MS = 3_000
 
-type State = keyof typeof ICONS | 'clearStale'
+// `look` takes the ready mark down if the session is on screen; `start` also
+// takes down what cannot still be true.
+type State = keyof typeof ICONS | 'start' | 'look'
 
 // Set once the app would not rename without asking, as it may for a title the
 // person chose: asking again at every step would be worse than no mark.
@@ -21,20 +27,46 @@ let isRefused = false
 // mod's rename calls pass the same tool.call hook while the person is asked.
 let waitingFor: string | undefined
 let queue = Promise.resolve()
+// Runs while the title says ready.
+let watcher: Timer | undefined
+
+function stopLooking() {
+  watcher?.cancel()
+  watcher = undefined
+}
+
+function keepLooking($: EngineInterface) {
+  watcher ??= $.clock.every(LOOK_MS, () => mark($, 'look'))
+}
+
+// The title a state asks for, from the title as it stands.
+async function titleFor($: EngineInterface, state: State, title: string, sessionId: string) {
+  const base = title.replace(MARK, '')
+  const isReady = title.startsWith(ICONS.ready)
+
+  if (state === 'start' && STALE.test(title)) return base
+  if (state === 'start' || state === 'look') return isReady && (await isSeen($, sessionId)) ? base : title
+  if (state === 'ready' && (await isSeen($, sessionId))) return base
+
+  return `${ICONS[state]} ${base}`
+}
 
 // The engine follows `$` only into functions declared at the top of a file.
 async function rename($: EngineInterface, state: State) {
-  if (isRefused) return
+  if (isRefused) return stopLooking()
   try {
     // Read the title each time, so a rename by the person or the app stays.
     const found = await $.mcp.call(SERVER, 'get_session', { session_id: 'self' })
     const block = found.content[0]
-    const { title } = JSON.parse((block && block.type === 'text' && block.text) || '{}') as { title?: string }
+    const { title, sessionId = '' } = JSON.parse((block && block.type === 'text' && block.text) || '{}') as {
+      title?: string
+      sessionId?: string
+    }
     if (!title) return
-    if (state === 'clearStale' && !STALE.test(title)) return
 
-    const base = title.replace(MARK, '')
-    const marked = state === 'clearStale' ? base : `${ICONS[state]} ${base}`
+    const marked = await titleFor($, state, title, sessionId)
+    if (marked.startsWith(ICONS.ready)) keepLooking($)
+    else stopLooking()
     if (marked === title) return
 
     const startedAt = await $.clock.now()
@@ -56,7 +88,7 @@ export function registerBadges(on: Parameters<Register>[0]) {
   // The matcher takes every session: the pacer has this event's one plain hook.
   on('session.start', { cwd: /./ }, async ($, e, next) => {
     const result = await next(e)
-    await mark($, 'clearStale')
+    await mark($, 'start')
 
     return result
   })
