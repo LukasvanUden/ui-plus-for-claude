@@ -1,6 +1,6 @@
 # UI+ for Claude
 
-**See your weekly limit coming, and which sessions need you.** UI+ is a mod for Claude Code that adds your weekly pace above the message box and the state of every session to the sidebar of the Claude desktop app.
+**See your limits coming, and which sessions need you.** UI+ is a mod for Claude Code that adds your 5-hour and weekly pace above the message box and the state of every session to the sidebar of the Claude desktop app.
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
@@ -8,11 +8,11 @@
 
 Claude shows how much of your limit you've used, but not whether that's too fast for the time that's left, and it barely shows which of your sessions is done or waiting for you. UI+ adds both, right where you work.
 
-**[Your weekly limit, with pace](#your-weekly-limit-with-pace)** · **[Sessions at a glance](#sessions-at-a-glance)** · **[Install](#install)** · **[Private by design](#private-by-design)**
+**[Your limits, with pace](#your-limits-with-pace)** · **[Sessions at a glance](#sessions-at-a-glance)** · **[Install](#install)** · **[Private by design](#private-by-design)**
 
-## Your weekly limit, with pace
+## Your limits, with pace
 
-A bar above the message box shows your weekly limit, the time until it resets and how far over or under pace you are. The thin line on top shows how much of the week has passed:
+Above the message box you see your 5-hour limit on the left and your weekly limit on the right, each with the time until it resets and how far over or under pace you are. The thin line on top shows how much of that window has passed:
 
 <img src="docs/screenshots/pace.png" alt="Four states of the weekly limit: room to spare (20% under pace, green line), on pace, too fast (26% over pace, orange line) and near the limit (21% over pace, red line above a yellow bar)" width="880">
 
@@ -23,7 +23,7 @@ A bar above the message box shows your weekly limit, the time until it resets an
 | **Orange** | Your usage is ahead of time: you're going too fast. |
 | **Red** | Too fast, with 90% or more used. |
 
-**On pace** means within three points of the time that has passed. The small **–** folds the bar away and leaves a **● UI+** next to the message box; click it to bring the bar back.
+**On pace** means within three points of the time that has passed. **5h** switches the 5-hour limit off and on, for weekly only. The small **–** folds the bar away and leaves a **● UI+** next to the message box; click it to bring the bar back.
 
 ## Sessions at a glance
 
@@ -63,7 +63,7 @@ UI+ used to be a Mac app that added a browser extension to the Claude desktop ap
 
 ![Before: the old add-on with usage bars in the sidebar and in the usage popover. Now: the mod with the weekly pace above the message box and marks on the session titles](docs/screenshots/compare.png)
 
-The mod shows less than the old app did: mods are not given the limits of single models, and they cannot draw into the sidebar or Claude's usage popover. The session limit and the context view are left out.
+The mod shows less than the old app did: mods are not given the limits of single models, and they cannot draw into the sidebar or Claude's usage popover. The context view is left out.
 
 **Still have the old app?** It does nothing any more. Open **UI+ for Claude** from Applications and click **Uninstall**, or move it to the Trash.
 
@@ -82,7 +82,7 @@ The mod shows less than the old app did: mods are not given the limits of single
 - The app log is not an interface, so a Claude update can stop 🟢 from going away; it then stays until Claude works there again.
 - Built and tested on macOS with Claude Code 2.1.331. On Windows, 🟢 stays; the rest is untested there.
 - If the app asks you to approve a new title, or refuses it, the mod stops marking that session.
-- The weekly figures arrive with Claude's responses, so they can be missing for a moment after a reset.
+- The figures arrive with Claude's responses, so they can be missing for a moment after a reset.
 
 ## FAQ
 

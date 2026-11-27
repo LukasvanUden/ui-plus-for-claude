@@ -27,7 +27,7 @@ const MEASURE = {
   changed: ['rateLimits' as const],
 }
 
-test('draws the weekly limit across the whole width', async ($, on) => {
+test('draws the 5-hour limit and the weekly one side by side', async ($, on) => {
   mock.clock(on, { now: NOW })
   mock.store(on)
   on('session.measure', () => ({ changed: ['rateLimits'] }))
@@ -36,14 +36,58 @@ test('draws the weekly limit across the whole width', async ($, on) => {
   const view = await $.ui.mount(BAND)
   const drawn = JSON.stringify(await view.drawn())
 
+  expect(drawn).toContain('5h · 8% under pace')
+  expect(drawn).toContain('2 hr 30 min · 42%')
   expect(drawn).toContain('Week · 11% over pace')
   expect(drawn).toContain('3d 12h · 61%')
-  expect(drawn).not.toContain('42%')
+  // The 5-hour limit on the left, each in half the band.
+  expect(drawn.indexOf('5h · ')).toBeLessThan(drawn.indexOf('Week · '))
+  expect(drawn).toContain('"width":"50%"')
   // The picture asks for more than any band has and is cut down to it, while
   // its bars are percentages of whatever width that is.
   expect(drawn).toContain('"width":4000')
   expect(drawn).toContain('width=\\"100%\\"')
   expect(drawn).toContain('width=\\"61%\\"')
+})
+
+test('switches the 5-hour limit off and on, for every session', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const stored = new Map<string, unknown>()
+  on('store.get', ($, e) => ({ value: stored.get(e.key) }))
+  on('store.set', ($, e) => {
+    stored.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  on('session.measure', () => ({ changed: ['rateLimits'] }))
+  await $.session.measure(MEASURE)
+  const band = await $.ui.mount(BAND)
+
+  await band.press({ key: 'five-hour' })
+
+  const weekly = JSON.stringify(await band.drawn())
+  expect(weekly).not.toContain('42%')
+  expect(weekly).toContain('Week · 11% over pace')
+  expect(weekly).toContain('"width":"100%"')
+  expect(stored.get('showsFiveHour')).toBe(false)
+
+  await band.press({ key: 'five-hour' })
+
+  expect(JSON.stringify(await band.drawn())).toContain('2 hr 30 min · 42%')
+  expect(stored.get('showsFiveHour')).toBe(true)
+})
+
+test('shows an empty 5-hour limit once it has reset', async ($, on) => {
+  mock.clock(on, { now: NOW + 3 * HOUR })
+  mock.store(on)
+  on('session.measure', () => ({ changed: ['rateLimits'] }))
+  await $.session.measure(MEASURE)
+
+  const drawn = JSON.stringify(await (await $.ui.mount(BAND)).drawn())
+
+  expect(drawn).not.toContain('42%')
+  expect(drawn).toContain('"5h"')
+  expect(drawn).toContain('Week · ')
 })
 
 test('lets time and usage meet in a straight edge', async ($, on) => {

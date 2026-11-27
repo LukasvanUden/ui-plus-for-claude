@@ -5,7 +5,7 @@
     {
       "name": "ui-plus",
       "source": "./Mod",
-      "description": "Weekly limit with pace above the message box, and each session's state in its sidebar title."
+      "description": "5-hour and weekly limits with pace above the message box, and each session's state in its sidebar title."
     }
   ]
 }

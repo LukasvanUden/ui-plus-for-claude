@@ -2,7 +2,7 @@
 
 Claude desktop 8 no longer loads the extension that UI+ for Claude installed. This mod brings back the two things that mattered most, through Claude Code's own mod interface. It works in the Code tab only.
 
-- **Weekly pace above the message box:** your weekly limit, how much of the week has passed, and whether you are over or under pace. The small **–** folds it away, leaving a small **● UI+** at the bottom right of the message box; click that to open it again.
+- **Limits with pace above the message box:** your 5-hour limit on the left and your weekly limit on the right, each with the time until it resets, how much of its window has passed, and whether you are over or under pace. **5h** switches the 5-hour limit off and on. The small **–** folds it away, leaving a small **● UI+** at the bottom right of the message box; click that to open it again.
 - **Session state in the sidebar:** the mod puts a mark in front of the session's title: ⚙️ working, 🟠 waiting for you, 🟢 done and not yet seen, 🔴 ended in an error.
 
 ## Install
@@ -26,5 +26,5 @@ Neither is sent anywhere. The log is not an interface, so an app update can stop
 
 - The marks are part of the title, so they also show up wherever the title does. 🟢 goes away within a few seconds of opening the session. Right after an app restart it can stay until you send a message there.
 - If the app asks you to approve a new title, or refuses it, the mod stops marking that session.
-- The weekly figures arrive with Claude's responses, so they can be missing for a moment after a reset.
+- The figures arrive with Claude's responses, so they can be missing for a moment after a reset.
 - Limits of single models are not shown, since mods are not given them.
