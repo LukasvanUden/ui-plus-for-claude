@@ -158,3 +158,12 @@ svg.icon.small { width: 13px; height: 13px; }
 .compare figure { width: 650px; margin: 0; }
 .compare figcaption { margin-bottom: 6px; font-size: 24px; font-weight: 600; text-align: center; }
 .compare img { display: block; width: 650px; }
+
+/* The 5-hour limit beside the weekly one, and the switch between them */
+.band.pair { display: flex; gap: 22px; }
+.band.pair .half { flex: 1; min-width: 0; }
+.switch { display: flex; align-items: center; justify-content: center; height: 20px; padding: 0 3px; border-radius: 6px; color: var(--muted); }
+.switch.on { color: #d0d0d0; }
+:root[data-view="limits"] #canvas { width: 760px; height: 330px; border-radius: 18px; background: linear-gradient(180deg, #222428, #0f1011); }
+.limits { display: flex; flex-direction: column; gap: 30px; padding: 32px 50px; }
+.limits strong { display: block; margin-bottom: 10px; font-size: 15px; font-weight: 600; }

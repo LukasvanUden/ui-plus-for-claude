@@ -8,7 +8,7 @@
 //   compare   ../screenshots/before.png next to ../screenshots/hero.png
 (function () {
   const params = new URLSearchParams(location.search);
-  const VIEWS = ['video', 'hero', 'pace', 'sessions', 'compare'];
+  const VIEWS = ['video', 'hero', 'pace', 'limits', 'sessions', 'compare'];
   const view = VIEWS.includes(params.get('view')) ? params.get('view') : 'video';
   document.documentElement.dataset.view = view;
   const canvas = document.getElementById('canvas');
@@ -41,18 +41,27 @@
   // One page holds several pacers, so each needs its own clip name.
   let clips = 0;
 
-  function band({ used, elapsed, meta }, { hover = false } = {}) {
+  // One limit: its line of text, then its bars. With `session`, the 5-hour
+  // limit sits on the left and the switch "5h" is lit.
+  function band(week, { hover = false, session = null, switchable = false } = {}) {
+    const controls = (switchable || session ? '<span class="switch' + (session ? ' on' : '') + '">5h</span>' : '')
+      + '<span class="shrink' + (hover ? ' hover' : '') + '">–</span>';
+    if (!session) return '<div class="band">' + limit(week, 'Week', controls) + '</div>';
+    return '<div class="band pair"><div class="half">' + limit(session, '5h', '') + '</div><div class="half">' + limit(week, 'Week', controls) + '</div></div>';
+  }
+
+  function limit({ used, elapsed, meta }, label, controls) {
     const near = used >= 90;
     const delta = Math.round(used - elapsed);
     const pace = Math.abs(delta) <= 3 ? 'On pace' : delta > 0 ? delta + '% over pace' : -delta + '% under pace';
     const shared = Math.min(used, elapsed);
     const end = Math.max(used, elapsed);
     const clip = 'time' + (clips += 1);
-    return '<div class="band"><div class="band-head"><span>Week · ' + pace + '</span><span class="meta">' + meta + ' · ' + Math.round(used) + '%</span>'
-      + '<span class="shrink' + (hover ? ' hover' : '') + '">–</span></div>'
+    return '<div class="band-head"><span>' + label + ' · ' + pace + '</span><span class="meta">' + meta + ' · ' + Math.round(used) + '%</span>'
+      + controls + '</div>'
       + '<svg class="bars">' + bar(0, 100, 0, 4, 'rgba(128,128,128,.18)') + '<clipPath id="' + clip + '"><rect width="' + end + '%" height="4" rx="2"/></clipPath><g clip-path="url(#' + clip + ')">'
       + bar(shared, end - shared, 0, 4, used > elapsed ? (near ? RED : ORANGE) : GREEN, 0) + bar(0, shared, 0, 4, GREY, 0) + '</g>'
-      + bar(0, 100, 6, 7, 'rgba(128,128,128,.28)') + bar(0, used, 6, 7, near ? YELLOW : BLUE) + '</svg></div>';
+      + bar(0, 100, 6, 7, 'rgba(128,128,128,.28)') + bar(0, used, 6, 7, near ? YELLOW : BLUE) + '</svg>';
   }
 
   // 3 days 12 hours left: half the week has passed.
@@ -126,6 +135,15 @@
 
   if (view === 'hero') {
     canvas.innerHTML = windowHtml({ marks: STILL_MARKS, selected: 'landing', thread: THREADS.landing, field: '', busy: false });
+  }
+
+  // Both limits, then the weekly one alone, as the switch "5h" leaves it.
+  if (view === 'limits') {
+    const composer = '<div class="composer">' + icon('plus') + '<span class="field"><span class="caret"></span><span class="placeholder">Type / for commands</span></span>' + icon('mic') + '</div>';
+    const SESSION = { used: 42, elapsed: 50, meta: '2 hr 30 min' };
+    canvas.innerHTML = '<div class="limits">'
+      + '<div><strong>Both</strong><div class="prompt">' + band(WEEK, { session: SESSION }) + composer + '</div></div>'
+      + '<div><strong>Weekly only</strong><div class="prompt">' + band(WEEK, { switchable: true }) + composer + '</div></div></div>';
   }
 
   if (view === 'pace') {
