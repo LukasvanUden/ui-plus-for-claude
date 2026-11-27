@@ -4,7 +4,7 @@
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-![The demo: sessions in the sidebar carry marks for working, waiting and done, a finished session loses its green dot once opened, and the weekly pace bar above the message box folds away and comes back](docs/screenshots/demo.gif)
+![The demo: sessions in the sidebar carry marks for working, waiting and done, a finished session loses its green dot once opened, the weekly pace bar above the message box runs through a week sped up from green to orange to red, folds away and comes back, and the video ends on the install command](docs/screenshots/demo.gif)
 
 Claude shows how much of your limit you've used, but not whether that's too fast for the time that's left, and it barely shows which of your sessions is done or waiting for you. UI+ adds both, right where you work.
 
