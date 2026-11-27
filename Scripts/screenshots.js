@@ -1,105 +1,75 @@
-// Exports the README images from docs/mockup at 2x: the whole window, the
-// pace states, the session states (a PNG, and a GIF of the turning gears
-// when ffmpeg is installed) and the usage popover. Run with
-// `npm run screenshots`; the images land in docs/screenshots.
+// Exports the README and post media from docs/mockup into docs/screenshots:
+// the stills at 2x, and the demo video as demo.mp4 (1920x1080, for posts)
+// and demo.gif (for the README). Needs ffmpeg for the video. Run with
+// `npm run screenshots`.
 const { app, BrowserWindow } = require('electron');
-const { execFileSync } = require('child_process');
+const { spawn } = require('child_process');
 const fs = require('fs');
-const http = require('http');
 const os = require('os');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
+const PAGE = path.join(ROOT, 'docs', 'mockup', 'index.html');
 const OUT = path.join(ROOT, 'docs', 'screenshots');
 
-// usage and context name scenarios in docs/demo/demo.js.
-const SHOTS = [
-  { name: 'hero', view: 'hero', usage: 'weekly' },
-  { name: 'pace', view: 'pace' },
-  { name: 'sessions', view: 'sessions', usage: 'weekly', gif: true },
-  { name: 'popover', view: 'popover', usage: 'session' },
-];
-// The gear turns once in 2.4 s (Extension/widget.css). It has six teeth, so
-// the GIF shows a sixth of a turn and loops without a jump.
-const LOOP_S = 2.4 / 6;
-const FRAMES = 8;
-
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-
-function serve() {
-  const server = http.createServer((request, response) => {
-    let file = path.join(ROOT, decodeURIComponent(new URL(request.url, 'http://localhost').pathname));
-    if (file.endsWith(path.sep)) file = path.join(file, 'index.html');
-    if (!file.startsWith(ROOT + path.sep)) return response.writeHead(403).end();
-    fs.readFile(file, (error, data) => {
-      if (error) return response.writeHead(404).end();
-      response.writeHead(200, { 'content-type': TYPES[path.extname(file)] ?? 'application/octet-stream' }).end(data);
-    });
-  });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(server)));
-}
+// compare shows hero.png, so it comes after it.
+const STILLS = ['hero', 'pace', 'sessions', 'compare'];
+const FPS = 30;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const run = (contents, code) => contents.executeJavaScript(code);
+// Two frames, so what was just drawn is what gets captured.
+const painted = (contents) => run(contents, 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
 
-// Loads a view, waits until the extension has drawn it, and returns the
-// area to capture.
-async function render(win, port, shot) {
-  const query = new URLSearchParams({ view: shot.view, usage: shot.usage ?? 'under', context: 'mid', lang: 'en', theme: 'dark', capture: '1', bare: '' });
-  await win.loadURL(`http://127.0.0.1:${port}/docs/mockup/?${query}`);
-  const contents = win.webContents;
-  for (let attempt = 0; !(await contents.executeJavaScript('window.mockupReady()')); attempt += 1) {
-    if (attempt === 80) throw new Error('The mockup did not render: ' + shot.view);
+async function load(win, view) {
+  await win.loadFile(PAGE, { query: { view } });
+  for (let attempt = 0; !(await run(win.webContents, 'window.mockupReady?.() ?? false')); attempt += 1) {
+    if (attempt === 80) throw new Error('The mockup did not render: ' + view);
     await delay(100);
   }
-  await delay(600);
-  const { width, height } = await contents.executeJavaScript('window.layoutMockup()');
   await delay(300);
+  const { width, height } = await run(win.webContents, 'window.mockupSize()');
   return { x: 0, y: 0, width, height };
 }
 
-// One frame per step of the loop, each holding the gears' animation at a
-// later point. Only what changes between frames (the gears) is stored again.
-async function gif(contents, rect, file) {
-  const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-plus-frames-'));
-  for (let frame = 0; frame < FRAMES; frame += 1) {
-    const at = (frame / FRAMES) * LOOP_S;
-    await contents.executeJavaScript(`(() => {
-      const style = document.getElementById('gif-frame') ?? document.head.appendChild(Object.assign(document.createElement('style'), { id: 'gif-frame' }));
-      style.textContent = '[data-up-session] > :is(.df-leading-slot, [data-row-label="iconless"])::before { animation-play-state: paused !important; animation-delay: -${at}s !important; }';
-    })()`);
-    await delay(60);
-    fs.writeFileSync(path.join(frames, `frame${String(frame).padStart(2, '0')}.png`), (await contents.capturePage(rect)).toPNG());
-  }
-  execFileSync('ffmpeg', [
-    '-y', '-loglevel', 'error', '-framerate', String(FRAMES / LOOP_S), '-i', path.join(frames, 'frame%02d.png'),
-    '-vf', 'split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle', '-loop', '0', file,
-  ]);
-  fs.rmSync(frames, { recursive: true });
-}
+// Run without blocking the app: a blocking call stopped returning after the
+// first of the two.
+const ffmpeg = (args) => new Promise((resolve, reject) => {
+  const child = spawn('ffmpeg', ['-nostdin', '-y', '-loglevel', 'error', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
+  child.on('error', reject);
+  child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error('ffmpeg ended with ' + code))));
+});
 
-function hasFfmpeg() {
-  try {
-    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
+async function video(win) {
+  const rect = await load(win, 'video');
+  const duration = await run(win.webContents, 'window.duration');
+  const frames = fs.mkdtempSync(path.join(os.tmpdir(), 'ui-plus-frames-'));
+  for (let frame = 0; frame < duration * FPS; frame += 1) {
+    await run(win.webContents, `window.renderAt(${frame / FPS})`);
+    await painted(win.webContents);
+    const image = await win.webContents.capturePage(rect);
+    fs.writeFileSync(path.join(frames, `frame${String(frame).padStart(4, '0')}.png`), image.toPNG());
   }
+  const input = ['-framerate', String(FPS), '-i', path.join(frames, 'frame%04d.png')];
+  await ffmpeg([...input, '-vf', 'scale=1920:1080:flags=lanczos,format=yuv420p', '-c:v', 'libx264', '-crf', '19', '-preset', 'slow',
+    '-movflags', '+faststart', path.join(OUT, 'demo.mp4')]);
+  await ffmpeg([...input, '-vf',
+    'fps=12,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle',
+    '-loop', '0', path.join(OUT, 'demo.gif')]);
+  fs.rmSync(frames, { recursive: true });
 }
 
 app.commandLine.appendSwitch('force-device-scale-factor', '2');
 app.dock?.hide();
 
 app.whenReady().then(async () => {
-  const server = await serve();
-  const { port } = server.address();
   fs.mkdirSync(OUT, { recursive: true });
-  // One window for every shot, large enough for each; the canvas is
-  // transparent around the window and the rounded cards.
   const win = new BrowserWindow({
     show: false,
     width: 1400,
-    height: 1100,
+    height: 1000,
     useContentSize: true,
+    enableLargerThanScreen: true,
     transparent: true,
     backgroundColor: '#00000000',
     webPreferences: { backgroundThrottling: false },
@@ -108,20 +78,16 @@ app.whenReady().then(async () => {
     if (event.level === 'error') console.error('mockup: ' + event.message);
   });
 
-  const ffmpeg = hasFfmpeg();
-  for (const shot of SHOTS) {
-    const rect = await render(win, port, shot);
-    const file = path.join(OUT, shot.name + '.png');
-    fs.writeFileSync(file, (await win.webContents.capturePage(rect)).toPNG());
-    console.log(path.relative(ROOT, file));
-    if (shot.gif && ffmpeg) {
-      const animated = path.join(OUT, shot.name + '.gif');
-      await gif(win.webContents, rect, animated);
-      console.log(path.relative(ROOT, animated));
-    } else if (shot.gif) {
-      console.log('ffmpeg not found: no ' + shot.name + '.gif');
-    }
+  for (const view of STILLS) {
+    const rect = await load(win, view);
+    await painted(win.webContents);
+    fs.writeFileSync(path.join(OUT, view + '.png'), (await win.webContents.capturePage(rect)).toPNG());
+    console.log('docs/screenshots/' + view + '.png');
   }
-  server.close();
+  await video(win);
+  console.log('docs/screenshots/demo.mp4\ndocs/screenshots/demo.gif');
   app.quit();
+}).catch((error) => {
+  console.error(error);
+  app.exit(1);
 });
