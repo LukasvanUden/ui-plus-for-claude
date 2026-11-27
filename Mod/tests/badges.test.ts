@@ -83,6 +83,33 @@ test("leaves the title alone for a subagent's turns", async ($, on) => {
   expect(session.title).toBe('Demo')
 })
 
+test('stays working while a background agent runs after the reply', async ($, on) => {
+  const session = app(on, 'Demo')
+  on('agent.spawn', () => ({ model: 'm', agentId: 'a1' }))
+  const spawn = { tool_use_id: 'u', prompt: 'p', description: 'd', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, parentModel: 'm' } as const
+
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  await $.agent.spawn(spawn)
+  await $.turn.complete(done('answer'))
+  expect(session.title).toBe('⚙️ Demo')
+
+  await $.turn.complete({ ...done('found it'), agentId: 'a1' })
+  expect(session.title).toBe('🟢 Demo')
+})
+
+test('marks working again when an agent starts after the reply', async ($, on) => {
+  const session = app(on, 'Demo')
+  on('agent.spawn', () => ({ model: 'm', agentId: 'a2' }))
+  const spawn = { tool_use_id: 'u', prompt: 'p', description: 'd', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, parentModel: 'm' } as const
+
+  await $.turn.start({ text: 'hi', turnId: 't' })
+  await $.turn.complete(done('answer'))
+  expect(session.title).toBe('🟢 Demo')
+
+  await $.agent.spawn(spawn)
+  expect(session.title).toBe('⚙️ Demo')
+})
+
 test('gives up on a session whose rename is refused', async ($, on) => {
   const session = app(on, 'My own name', { refuses: true })
 

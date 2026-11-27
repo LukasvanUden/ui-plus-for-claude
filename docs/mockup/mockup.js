@@ -43,8 +43,8 @@
 
   // One limit: its line of text, then its bars. With `session`, the 5-hour
   // limit sits on the left and the switch "5h" is lit.
-  function band(week, { hover = false, session = null, switchable = false } = {}) {
-    const controls = (switchable || session ? '<span class="switch' + (session ? ' on' : '') + '">5h</span>' : '')
+  function band(week, { hover = false, session = null, switchable = false, switchHover = false } = {}) {
+    const controls = (switchable || session ? '<span class="switch' + (session ? ' on' : '') + (switchHover ? ' hover' : '') + '">5h</span>' : '')
       + '<span class="shrink' + (hover ? ' hover' : '') + '">–</span>';
     if (!session) return '<div class="band">' + limit(week, 'Week', controls) + '</div>';
     return '<div class="band pair"><div class="half">' + limit(session, '5h', '') + '</div><div class="half">' + limit(week, 'Week', controls) + '</div></div>';
@@ -66,6 +66,8 @@
 
   // 3 days 12 hours left: half the week has passed.
   const WEEK = { used: 58, elapsed: 50, meta: '3d 12h' };
+  // 2 hours 30 minutes left of the 5-hour window: half of it has passed.
+  const SESSION = { used: 42, elapsed: 50, meta: '2 hr 30 min' };
 
   // ---- Claude's window
 
@@ -107,7 +109,7 @@
     flaky: said('The login test fails every few runs in CI.') + answer('Fixed. It waited a fixed 2 seconds, now it waits for the button to appear. 20 runs in a row passed.'),
   };
 
-  function windowHtml({ marks, motions, week = WEEK, selected, thread, field, busy, minimized, shrinkHover, chipHover }) {
+  function windowHtml({ marks, motions, week = WEEK, fiveHour = SESSION, selected, thread, field, busy, minimized, shrinkHover, switchHover, chipHover }) {
     const session = SESSIONS.find((one) => one.id === selected);
     return '<div class="window">'
       + '<div class="topbar"><div class="topbar-side"><span class="lights"><i></i><i></i><i></i></span>'
@@ -120,7 +122,7 @@
       + '<div class="section">Pinned ' + icon('chevron', 'small') + '</div>' + sessionRows(SESSIONS, marks, selected, motions) + '</div>'
       + '<div class="account"><span class="avatar">L</span><span>Lukas</span><em>· Max</em>' + icon('chevron', 'small') + '</div></nav>'
       + '<section class="conversation"><div class="thread"><div class="column">' + thread + '</div></div>'
-      + '<div class="prompt">' + (minimized ? '' : band(week, { hover: shrinkHover }))
+      + '<div class="prompt">' + (minimized ? '' : band(week, { hover: shrinkHover, session: fiveHour, switchable: true, switchHover }))
       + '<div class="composer">' + icon('plus') + '<span class="field">'
       + (field ? field + '<span class="caret"></span>' : '<span class="caret"></span><span class="placeholder">' + (busy ? '⌘⏎ to queue' : 'Type / for commands') + '</span>')
       + '</span>' + (busy ? '<span class="stop"></span>' : '') + icon('mic') + '</div>'
@@ -140,7 +142,6 @@
   // Both limits, then the weekly one alone, as the switch "5h" leaves it.
   if (view === 'limits') {
     const composer = '<div class="composer">' + icon('plus') + '<span class="field"><span class="caret"></span><span class="placeholder">Type / for commands</span></span>' + icon('mic') + '</div>';
-    const SESSION = { used: 42, elapsed: 50, meta: '2 hr 30 min' };
     canvas.innerHTML = '<div class="limits">'
       + '<div><strong>Both</strong><div class="prompt">' + band(WEEK, { session: SESSION }) + composer + '</div></div>'
       + '<div><strong>Weekly only</strong><div class="prompt">' + band(WEEK, { switchable: true }) + composer + '</div></div></div>';
@@ -198,7 +199,8 @@
     [3.0, 'Sessions', 'See what every session is doing'],
     [7.6, 'Sessions', 'Orange needs you, green is done'],
     [10.0, 'Sessions', 'Open it, and the green dot goes away'],
-    [12.0, 'Weekly limit', 'Your weekly limit, with pace'],
+    [12.0, 'Limits', 'Your 5-hour and weekly limits, with pace'],
+    [12.9, 'Limits', '5h switches to the weekly one alone'],
     [14.0, 'A week, sped up', 'Green: room to spare'],
     [16.9, 'A week, sped up', 'Orange: you’re going too fast'],
     [18.5, 'A week, sped up', 'Red: too fast, with 90% used'],
@@ -241,7 +243,7 @@
   }
 
   // Marks change at these moments; a new one pops, a removed one fades.
-  const SENT_AT = 4.95, OPENED_AT = 9.5;
+  const SENT_AT = 4.95, OPENED_AT = 9.5, SWITCH_AT = 13.5;
   const EVENTS = [[SENT_AT, 'landing', '⚙️'], [6.2, 'booking', '🟠'], [7.1, 'flaky', '🟢'], [10.4, 'flaky', null], [11.4, 'landing', '🟢']];
   function marksAt(t) {
     const marks = { popover: '⚙️', polling: '⚙️', booking: '⚙️', flaky: '⚙️', release: '⚙️' };
@@ -300,6 +302,8 @@
       thread: opened ? THREADS.flaky : THREADS.landing + (sent ? said(SENT) + pulse : ''),
       field: sent ? '' : typed(t),
       busy: sent && !opened,
+      fiveHour: t >= SWITCH_AT ? null : SESSION,
+      switchHover: t >= SWITCH_AT - 0.35 && t < SWITCH_AT,
       minimized: t >= 20.6 && t < 22.5,
       shrinkHover: t >= 20.3 && t < 20.6,
       chipHover: t >= 22.1 && t < 22.5,
@@ -321,6 +325,7 @@
     return {
       flaky: [150, row[1]],
       shrink: at(windowHtml(open), '.shrink'),
+      switch: at(windowHtml(open), '.switch'),
       chip: at(windowHtml({ ...open, minimized: true }), '.chip'),
     };
   }
@@ -355,6 +360,8 @@
       [0, REST],
       [8.0, anchors.flaky, 1.2],
       [10.6, [330, anchors.flaky[1] + 90], 0.7],
+      [12.3, anchors.switch, 0.85],
+      [13.9, [anchors.switch[0] - 40, anchors.switch[1] - 80], 0.6],
       [19.3, anchors.shrink, 1.0],
       [21.0, anchors.chip, 0.9],
       [22.9, REST, 0.8],
@@ -362,7 +369,7 @@
     camera.innerHTML = windowHtml(stateAt(t));
     camera.style.transform = 'translate(' + (VIEW_W / 2 - cx * scale) + 'px,' + (VIEW_H / 2 - cy * scale) + 'px) scale(' + scale + ')';
 
-    for (const [at, where] of [[OPENED_AT, anchors.flaky], [20.6, anchors.shrink], [22.5, anchors.chip]]) {
+    for (const [at, where] of [[OPENED_AT, anchors.flaky], [SWITCH_AT, anchors.switch], [20.6, anchors.shrink], [22.5, anchors.chip]]) {
       const age = (t - at) / 0.45;
       if (age < 0 || age > 1) continue;
       const ripple = document.createElement('div');

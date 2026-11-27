@@ -29,6 +29,10 @@ let waitingFor: string | undefined
 let queue = Promise.resolve()
 // Runs while the title says ready.
 let watcher: Timer | undefined
+// Whether the main conversation is in a turn, and the agents it started that
+// are still at work: a background agent keeps working after the reply ends.
+let isReplying = false
+const agents = new Set<string>()
 
 function stopLooking() {
   watcher?.cancel()
@@ -95,11 +99,23 @@ export function registerBadges(on: Parameters<Register>[0]) {
 
   on('turn.start', async ($, e, next) => {
     if (!e.agentId) {
+      isReplying = true
       waitingFor = undefined
       await mark($, 'working')
     }
 
     return next(e)
+  })
+
+  // An agent marks the session as working until it ends, after the reply too.
+  on('agent.spawn', async ($, e, next) => {
+    const result = await next(e)
+    if (!result.deny && result.agentId) {
+      agents.add(result.agentId)
+      if (!isReplying) await mark($, 'working')
+    }
+
+    return result
   })
 
   on('classic.PermissionRequest', async ($, e, next) => {
@@ -120,9 +136,14 @@ export function registerBadges(on: Parameters<Register>[0]) {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (!e.agentId) {
+    if (e.agentId) {
+      // The last agent still at work after the reply ends the session's work.
+      if (agents.delete(e.agentId) && agents.size === 0 && !isReplying) await mark($, 'ready')
+    } else {
+      isReplying = false
       waitingFor = undefined
-      await mark($, e.reason === 'error' ? 'error' : 'ready')
+      if (e.reason === 'error') await mark($, 'error')
+      else if (agents.size === 0) await mark($, 'ready')
     }
 
     return next(e)

@@ -13,7 +13,7 @@ const PAGE = path.join(ROOT, 'docs', 'mockup', 'index.html');
 const OUT = path.join(ROOT, 'docs', 'screenshots');
 
 // compare shows hero.png, so it comes after it.
-const STILLS = ['hero', 'pace', 'sessions', 'compare'];
+const STILLS = ['hero', 'pace', 'limits', 'sessions', 'compare'];
 const FPS = 30;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

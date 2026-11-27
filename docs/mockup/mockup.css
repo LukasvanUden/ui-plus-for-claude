@@ -164,6 +164,7 @@ svg.icon.small { width: 13px; height: 13px; }
 .band.pair .half { flex: 1; min-width: 0; }
 .switch { display: flex; align-items: center; justify-content: center; height: 20px; padding: 0 3px; border-radius: 6px; color: var(--muted); }
 .switch.on { color: #d0d0d0; }
+.switch.hover { background: #424242; color: #f0f0f0; }
 :root[data-view="limits"] #canvas { width: 760px; height: 330px; border-radius: 18px; background: linear-gradient(180deg, #222428, #0f1011); }
 .limits { display: flex; flex-direction: column; gap: 30px; padding: 32px 50px; }
 .limits strong { display: block; margin-bottom: 10px; font-size: 15px; font-weight: 600; }

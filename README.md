@@ -14,6 +14,10 @@ Claude shows how much of your limit you've used, but not whether that's too fast
 
 Above the message box you see your 5-hour limit on the left and your weekly limit on the right, each with the time until it resets and how far over or under pace you are. The thin line on top shows how much of that window has passed:
 
+<img src="docs/screenshots/limits.png" alt="The 5-hour limit on the left and the weekly limit on the right above the message box, and below it the weekly limit alone after switching 5h off" width="760">
+
+The colors of the thin line, shown for the weekly limit:
+
 <img src="docs/screenshots/pace.png" alt="Four states of the weekly limit: room to spare (20% under pace, green line), on pace, too fast (26% over pace, orange line) and near the limit (21% over pace, red line above a yellow bar)" width="880">
 
 | The line | means |
@@ -33,7 +37,7 @@ Each session's title in the sidebar starts with what Claude is doing in it, so y
 
 | Mark | Means |
 | --- | --- |
-| ⚙️ | **Working.** Claude is on it. |
+| ⚙️ | **Working.** Claude is on it, or an agent it started is still running. |
 | 🟠 | **Waiting.** Claude needs your answer. |
 | 🟢 | **Done, not seen yet.** It goes away a few seconds after you open the session. |
 | 🔴 | **Error.** The turn ended in an error. |
