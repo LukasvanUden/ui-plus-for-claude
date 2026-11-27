@@ -188,8 +188,10 @@ export function registerPacer(on: Parameters<Register>[0]) {
     )
 
     // "5h" switches the 5-hour limit on and off: full strength while it shows.
+    // A plan without a 5-hour limit has nothing to switch.
+    const hasFiveHour = current.limits.some(one => one.kind === 'five_hour')
     const controls = [
-      <Button key="five-hour" label="5h" plain dimColor={!both} onPress={switchFiveHour} />,
+      ...(hasFiveHour ? [<Button key="five-hour" label="5h" plain dimColor={!both} onPress={switchFiveHour} />] : []),
       <Button key="shrink" label="–" plain dimColor onPress={shrink} />,
     ]
 

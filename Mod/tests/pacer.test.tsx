@@ -77,6 +77,20 @@ test('switches the 5-hour limit off and on, for every session', async ($, on) =>
   expect(stored.get('showsFiveHour')).toBe(true)
 })
 
+test('offers no 5h switch on a plan without a 5-hour limit', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  on('session.measure', () => ({ changed: ['rateLimits'] }))
+  await $.session.measure({ ...MEASURE, rateLimits: MEASURE.rateLimits.filter(one => one.kind === 'seven_day') })
+
+  const drawn = JSON.stringify(await (await $.ui.mount(BAND)).drawn())
+
+  expect(drawn).toContain('Week · 11% over pace')
+  expect(drawn).toContain('"width":"100%"')
+  expect(drawn).not.toContain('"5h"')
+  expect(drawn).not.toContain('five-hour')
+})
+
 test('shows an empty 5-hour limit once it has reset', async ($, on) => {
   mock.clock(on, { now: NOW + 3 * HOUR })
   mock.store(on)
