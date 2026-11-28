@@ -2,7 +2,7 @@
 
 Claude desktop 8 no longer loads the extension that UI+ for Claude installed. This mod brings back the two things that mattered most, through Claude Code's own mod interface. It works in the Code tab only.
 
-- **Limits with pace above the message box:** your 5-hour limit on the left and your weekly limit on the right, each with the time until it resets, how much of its window has passed, and whether you are over or under pace. **5h** switches the 5-hour limit off and on. The small **–** folds it away, leaving a small **● UI+** at the bottom right of the message box; click that to open it again.
+- **Limits with pace above the message box:** your 5-hour limit on the left and your weekly limit on the right, each with the time until it resets, how much of its window has passed, and whether you are over or under pace. **5h** switches the 5-hour limit off and on. Where your plan has a separate Fable weekly limit, **Fable** opens it as a second bar under the weekly one, and closes it again. The small **–** folds it away, leaving a small **● UI+** at the bottom right of the message box; click that to open it again.
 - **Session state in the sidebar:** the mod puts a mark in front of the session's title: ⚙️ working, 🟠 waiting for you, 🟢 done and not yet seen, 🔴 ended in an error.
 
 ## Install

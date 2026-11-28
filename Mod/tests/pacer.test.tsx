@@ -118,6 +118,66 @@ test('lets time and usage meet in a straight edge', async ($, on) => {
   expect(drawn).toContain('width=\\"11%\\" height=\\"4\\" fill=\\"#e0913a\\"')
 })
 
+// The desktop app's usage tool, with a Fable limit at 76% or without one.
+function usageTool(on: Parameters<Parameters<typeof test>[1]>[1], { hasFable = true } = {}) {
+  const windows = [
+    { label: 'Weekly · all models', percentUsed: 61, resetsAt: new Date(NOW + 84 * HOUR).toISOString() },
+    ...(hasFable ? [{ label: 'Weekly · Fable', percentUsed: 76, resetsAt: new Date(NOW + 84 * HOUR).toISOString() }] : []),
+  ]
+  on('mcp.call', () => ({
+    value: { content: [{ type: 'text', text: JSON.stringify({ plan: { status: 'ok', windows } }) }], isError: false },
+  }))
+}
+
+test('opens and closes Fable\'s weekly limit under the weekly one', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  const stored = new Map<string, unknown>()
+  on('store.get', ($, e) => ({ value: stored.get(e.key) }))
+  on('store.set', ($, e) => {
+    stored.set(e.key, e.value)
+
+    return { value: undefined }
+  })
+  usageTool(on)
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: MEASURE.rateLimits, cost: { usd: 0 } } }))
+  await $.session.start({ cwd: '/x', sessionId: 's', source: 'startup' })
+  const band = await $.ui.mount(BAND)
+
+  // Closed at first: only the switch shows.
+  const closed = JSON.stringify(await band.drawn())
+  expect(closed).toContain('"label":"Fable"')
+  expect(closed).not.toContain('76%')
+
+  await band.press({ key: 'fable' })
+
+  const open = JSON.stringify(await band.drawn())
+  expect(open).toContain('Fable · 26% over pace')
+  expect(open).toContain('3d 12h · 76%')
+  // Under the weekly limit, in the same column.
+  expect(open.indexOf('Week · ')).toBeLessThan(open.indexOf('Fable · '))
+  expect(stored.get('showsFable')).toBe(true)
+
+  await band.press({ key: 'fable' })
+
+  expect(JSON.stringify(await band.drawn())).not.toContain('76%')
+  expect(stored.get('showsFable')).toBe(false)
+})
+
+test('offers no Fable switch on a plan without a Fable limit', async ($, on) => {
+  mock.clock(on, { now: NOW })
+  mock.store(on)
+  usageTool(on, { hasFable: false })
+  on('session.start', ($, e) => ({ cwd: e.cwd }))
+  on('session.usage', () => ({ value: { startedAt: NOW, context: { window: 200_000 }, rateLimits: MEASURE.rateLimits, cost: { usd: 0 } } }))
+  await $.session.start({ cwd: '/x', sessionId: 's', source: 'startup' })
+
+  const drawn = JSON.stringify(await (await $.ui.mount(BAND)).drawn())
+
+  expect(drawn).toContain('Week · 11% over pace')
+  expect(drawn).not.toContain('Fable')
+})
+
 const BESIDE = {
   plugin: 'ui-plus',
   surface: 'desktop',

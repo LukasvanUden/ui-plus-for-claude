@@ -1,20 +1,24 @@
 import { atom, read, update } from 'claude-code'
-import type { Register, RenderChildren } from 'claude-code'
+import type { EngineInterface, Register, RenderChildren } from 'claude-code'
 
-import type { Limit, Reading } from '../types'
+import type { FableReading, Limit, Reading } from '../types'
 
 // The weekly limit and, beside it on the left, the 5-hour limit, each with how
 // it compares with the time that has passed, above the message box. The 5-hour
-// one can be switched off. Ported from Extension/widget.js and widget.css.
+// one can be switched off. Fable's own weekly limit can be opened as a second
+// bar under the weekly one. Ported from Extension/widget.js and widget.css.
 
 const reading = atom({ plugin: 'ui-plus', key: 'reading' } as const, null)
 const isMinimized = atom({ plugin: 'ui-plus', key: 'isMinimized' } as const, false)
 const showsFiveHour = atom({ plugin: 'ui-plus', key: 'showsFiveHour' } as const, true)
+const fable = atom({ plugin: 'ui-plus', key: 'fable' } as const, null)
+const showsFable = atom({ plugin: 'ui-plus', key: 'showsFable' } as const, false)
 
 const HOUR = 3_600_000
 const WINDOWS = {
   five_hour: { label: '5h', length: 5 * HOUR, name: '5-hour limit' },
   seven_day: { label: 'Week', length: 7 * 24 * HOUR, name: 'Weekly limit' },
+  fable: { label: 'Fable', length: 7 * 24 * HOUR, name: 'Fable weekly limit' },
 } as const
 type Kind = keyof typeof WINDOWS
 const ON_PACE_POINTS = 3
@@ -56,7 +60,7 @@ function limitView(limits: Limit[], kind: Kind, now: number) {
   // A reading from before the reset says nothing about the new window. A new
   // 5-hour window only starts with the next message, so until then it is empty.
   const isOver = reset !== undefined && reset <= now
-  if (isOver && kind === 'seven_day') return null
+  if (isOver && kind !== 'five_hour') return null
 
   const used = isOver ? 0 : Math.floor(clamp(limit.percentUsed))
   const elapsed = reset === undefined || isOver ? undefined : clamp(100 - ((reset - now) / window.length) * 100)
@@ -96,6 +100,44 @@ function limitView(limits: Limit[], kind: Kind, now: number) {
 
 const week = (limits: Limit[], now: number) => limitView(limits, 'seven_day', now)
 
+// The engine reports only the 5-hour and weekly windows. Per-model weekly
+// limits come from the desktop app's usage tool, the figures of its usage card;
+// elsewhere that tool is missing and there is no Fable bar.
+const SERVER = 'ccd_session_mgmt'
+const FABLE = /·\s*Fable\b/i
+// Asked at most this often, by any session: the figure moves slowly.
+const FABLE_EVERY_MS = 60_000
+
+// The engine follows `$` only into functions declared at the top of a file.
+async function refreshFable($: EngineInterface) {
+  const now = await $.clock.now()
+  const stored = (await $.store.get('fable')) as FableReading | undefined
+  if (stored && now - stored.at < FABLE_EVERY_MS) {
+    await update($, fable, current => (stored.at > (current?.at ?? 0) ? stored : current))
+    return
+  }
+  try {
+    const answer = await $.mcp.call(SERVER, 'get_usage', {})
+    const block = answer.content[0]
+    if (answer.isError || !block || block.type !== 'text') return
+    const { plan } = JSON.parse(block.text) as {
+      plan?: { windows?: { label?: string; percentUsed?: number; resetsAt?: string }[] }
+    }
+    const found = plan?.windows?.find(one => FABLE.test(one.label ?? ''))
+    const fresh: FableReading = {
+      limit:
+        found && typeof found.percentUsed === 'number'
+          ? { kind: 'fable', percentUsed: found.percentUsed, resetsAt: found.resetsAt }
+          : null,
+      at: now,
+    }
+    await update($, fable, () => fresh)
+    await $.store.set('fable', fresh)
+  } catch {
+    // No usage tool here, as in a terminal.
+  }
+}
+
 export function registerPacer(on: Parameters<Register>[0]) {
   // A new session has no figures until its first response, so the last reading
   // of any session is kept and shown until then.
@@ -112,6 +154,9 @@ export function registerPacer(on: Parameters<Register>[0]) {
     // On unless switched off: stored only once someone switches.
     const fiveHour = (await $.store.get('showsFiveHour')) !== false
     await update($, showsFiveHour, () => fiveHour)
+    const opensFable = (await $.store.get('showsFable')) === true
+    await update($, showsFable, () => opensFable)
+    await refreshFable($)
 
     // Takes over what other sessions have seen and switched since, and moves the
     // time lines on.
@@ -122,6 +167,9 @@ export function registerPacer(on: Parameters<Register>[0]) {
       await update($, isMinimized, () => folded)
       const both = (await $.store.get('showsFiveHour')) !== false
       await update($, showsFiveHour, () => both)
+      const open = (await $.store.get('showsFable')) === true
+      await update($, showsFable, () => open)
+      await refreshFable($)
       $.ui.invalidate('ui.render')
     })
 
@@ -162,6 +210,11 @@ export function registerPacer(on: Parameters<Register>[0]) {
     }
     const both = await read($, showsFiveHour)
     const session = both ? limitView(current.limits, 'five_hour', now) : null
+    const fableReading = await read($, fable)
+    const fableLimit = fableReading?.limit ?? null
+    const hasFable = fableLimit !== null
+    const opensFable = await read($, showsFable)
+    const fableView = fableLimit && opensFable ? limitView([fableLimit], 'fable', now) : null
 
     const { Box, Text, Svg, Button } = $.ui.resolve(e)
     const shrink = async () => {
@@ -172,10 +225,14 @@ export function registerPacer(on: Parameters<Register>[0]) {
       await update($, showsFiveHour, () => !both)
       await $.store.set('showsFiveHour', !both)
     }
+    const switchFable = async () => {
+      await update($, showsFable, () => !opensFable)
+      await $.store.set('showsFable', !opensFable)
+    }
 
     // Each limit is a column of its own: its line of text above its bars.
     const column = (view: NonNullable<ReturnType<typeof limitView>>, controls?: RenderChildren) => (
-      <Box key={view.kind} flexDirection="column" flexGrow={1} width={session ? '50%' : '100%'} minWidth={0}>
+      <Box key={view.kind} flexDirection="column" width="100%" minWidth={0}>
         <Box justifyContent="space-between" width="100%">
           <Text dimColor>{view.title}</Text>
           <Box gap={1}>
@@ -190,15 +247,24 @@ export function registerPacer(on: Parameters<Register>[0]) {
     // "5h" switches the 5-hour limit on and off: full strength while it shows.
     // A plan without a 5-hour limit has nothing to switch.
     const hasFiveHour = current.limits.some(one => one.kind === 'five_hour')
+    // "Fable" opens and closes Fable's weekly limit under the weekly one.
     const controls = [
+      ...(hasFable ? [<Button key="fable" label="Fable" plain dimColor={!opensFable} onPress={switchFable} />] : []),
       ...(hasFiveHour ? [<Button key="five-hour" label="5h" plain dimColor={!both} onPress={switchFiveHour} />] : []),
       <Button key="shrink" label="–" plain dimColor onPress={shrink} />,
     ]
 
     return (
       <Box width="100%" gap={3}>
-        {session ? column(session) : null}
-        {column(weekly, controls)}
+        {session ? (
+          <Box key="five-hour-side" flexDirection="column" flexGrow={1} width="50%" minWidth={0}>
+            {column(session)}
+          </Box>
+        ) : null}
+        <Box key="week-side" flexDirection="column" flexGrow={1} width={session ? '50%' : '100%'} minWidth={0} gap="xs">
+          {column(weekly, controls)}
+          {fableView ? column(fableView) : null}
+        </Box>
       </Box>
     )
   })

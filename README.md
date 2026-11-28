@@ -27,7 +27,7 @@ The colors of the thin line, shown for the weekly limit:
 | **Orange** | Your usage is ahead of time: you're going too fast. |
 | **Red** | Too fast, with 90% or more used. |
 
-**On pace** means within three points of the time that has passed. **5h** switches the 5-hour limit off and on, for weekly only; on a plan without a 5-hour limit you only see the weekly one. The small **–** folds the bar away and leaves a **● UI+** next to the message box; click it to bring the bar back.
+**On pace** means within three points of the time that has passed. **5h** switches the 5-hour limit off and on, for weekly only; on a plan without a 5-hour limit you only see the weekly one. Where your plan has a separate Fable weekly limit, **Fable** opens it as a second bar under the weekly one; click it again to close it. The small **–** folds the bar away and leaves a **● UI+** next to the message box; click it to bring the bar back.
 
 ## Sessions at a glance
 

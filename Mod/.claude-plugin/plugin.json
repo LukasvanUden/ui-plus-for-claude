@@ -1,7 +1,7 @@
 {
   "name": "ui-plus",
-  "version": "0.7.1",
-  "description": "5-hour and weekly limits with pace above the message box, and each session's state in its sidebar title.",
+  "version": "0.8.0",
+  "description": "5-hour, weekly and Fable weekly limits with pace above the message box, and each session's state in its sidebar title.",
   "author": { "name": "Lukas van Uden" },
   "license": "MIT",
   "types": "./types/index.d.ts"
